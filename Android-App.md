@@ -2,14 +2,16 @@
 
 **Emuera-Android** is a native Android app that embeds emuera-tty's engine. The same Rust engine runs on a background thread, and a Kotlin UI draws it on a canvas. The app is not on Google Play; you build the APK and install it with `adb`.
 
-### What works
+> **OpenSpec tracking:** This app's settings exposure is tracked in the `expose-all-settings-android` change ([design](https://github.com/astartes-gaming/emuera-tty/tree/master/openspec/changes/expose-all-settings-android/design.md), [tasks](https://github.com/astartes-gaming/emuera-tty/tree/master/openspec/changes/expose-all-settings-android/tasks.md)). The sections below note what's implemented, what's planned in that change, and what's intentionally out of scope.
+
+### What works (implemented)
 
 - The full engine: every command, function, save format, and game flow that the desktop build has.
 - Saves move both ways between the app and Emuera.exe on Windows.
 - Pictures: sprites, `G*` buffers, `CBG*` layers, `<div>` boxes (background only, no border or rounded corners yet).
 - Sound: SE and BGM through Android's `MediaPlayer`, paused when the game is hidden.
 - Text resize: **A-** / **A+** in the bottom bar changes the text size instantly; the choice is kept across restarts and game updates.
-- Game settings: the same `emuera.config` keys Emuera uses, from the list or the game's menu.
+- Game settings (`emuera.config`): the same keys Emuera uses, from the list or the game's menu (`GameSettings.kt`).
 - Save manager: copy/move slots, export/import files, back up all saves, restore a backup.
 - Running in the background: a foreground service keeps the game alive with a notification to come back.
 - Archive import: zip, tar, tar.gz (7z and rar not yet — unpack them first and import the folder).
@@ -17,10 +19,35 @@
 - Tablet rotation: the text follows the minimum size on the new width; pictures among text can be cut off when upright.
 - Crash reports: the engine's log (`engine.log` and `engine.log.1`) is shown with a share button.
 
-### What's missing
+### What's in the `expose-all-settings-android` change (planned, not yet implemented)
+
+The OpenSpec change `expose-all-settings-android` adds a complete settings UI for the 30+ global emuera-tty settings (from `src/settings.rs`) and translation configuration. It does **not** change the Rust settings system or add new settings — it only exposes what's already there.
+
+**Planned additions (from the change's tasks):**
+
+- **`SettingsActivity`** — main settings screen with categorized list (Language, Input, Translation, Advanced), reading all settings from Rust via a batch JNI getter (`getAllSettings()` returning TSV).
+- **`TranslationSettingsActivity`** — translation engine selection (all 8 engines from `mt.rs`: Ollama, LibreTranslate, Bergamot, Argos, Command, Translate-shell, DeepL curl, DeepL CLI), target/source language pickers, "translate what" (auto/dialog/all), file pickers for filter/log/load/storage paths, and a "Test translation" button.
+- **`EnvVarsActivity`** — searchable reference of all ~50 `EMUERA_*` environment variables with descriptions and current values.
+- **JNI bridge extensions** — `getAllSettings()`, `setSetting()`, `getTranslationEngines()`, `setTranslationEngine()`, `getTranslationConfig()`, `setTranslationConfig()`, `testTranslation()`, `getEnvVars()`, `reloadConfig()`.
+- **Game menu integration** — "Settings" entry in the gear menu opening `SettingsActivity`, with the game continuing in the background.
+- **Live settings** — changes to live settings (e.g., contrast, wide, disable-image-rendering) apply immediately via `reloadConfig()`; non-live settings take effect on next game start.
+- **Config persistence** — uses the same `$XDG_CONFIG_HOME/emuera-tty/config` path logic as desktop (resolves to app's internal data directory on Android).
+
+**How the categories map (from design decision #3):**
+
+| Category | Settings (from Rust `ITEMS`) |
+|---|---|
+| Language | language, **images: boolean disable-only**, contrast, wide, yen, letters |
+| Input | clipboard, statusbar, memory, kbdpointer, gamepad, wheel, tab_complete, scroll_end_on_key |
+| Translation | translator, translate, translate_from, translate_what — opens `TranslationSettingsActivity` |
+| Advanced | warmup, mouse, frontend, ee_version |
+
+> **Note on "images":** The Rust setting has 6 protocol choices (auto, kitty, iterm, sixel, fb, none). Android uses a fixed Canvas backend, so the UI exposes only a boolean "Disable image rendering" mapping to "none". Other protocols are not applicable on Android.
+
+### What's missing (engine features not yet on Android)
 
 - Audio focus: a game's sound plays alongside another app's music.
-- Native settings and save screens (they go through the engine's model).
+- Native settings and save screens (they go through the engine's model — the OpenSpec change adds the settings UI, but the save manager screen stays engine-driven).
 - 7z and rar import.
 - Showing a game's real title in the list (shows the folder name).
 - Tooltips and hover pictures; `<div>` boxes draw background only.
@@ -28,6 +55,17 @@
 - Scripts reading the input box (`GETTEXTBOX`, `SETTEXTBOX`) or keys other than mouse buttons with `GETKEY`.
 - Keeping `SAVETEXT` files under their own names when re-importing (they look like the game's files).
 - Speed work for cheap phones.
+
+### Intentionally out of scope (non-goals from the OpenSpec change)
+
+- Implement new translation engines (uses existing ones in `mt.rs`).
+- Change the Rust settings system or config file format.
+- Add settings not already in `src/settings.rs` `ITEMS`.
+- Implement a new config storage backend.
+- Jetpack Compose rewrite (current codebase uses Views; `SettingsActivity` uses custom `RecyclerView`).
+- Individual JNI getter/setter per setting (batch TSV getter avoids 60+ JNI functions).
+- Duplicating translation engine discovery logic in Kotlin (stays in Rust via `getTranslationEngines()`).
+- Game-specific `emuera.config` settings in the global settings UI (they stay in `GameSettings.kt`, accessible from both the list and the new main settings screen).
 
 ### Install
 
@@ -63,6 +101,7 @@ In a game:
 - **Manage saves:** copy/move a save to another slot, export to a file, delete it; back up all saves, restore a backup, import a save file. A save deleted, overwritten, or replaced is kept in the backups first, in the app's `data/emuera-tty/backups/<game>/`.
 - **Back to the title** and **Restart the game**, after asking. A restart starts the game in a new process.
 - **Reload ERB files:** reads the scripts again, keeping the game where it is (for scripts changed in the file manager).
+- *(Planned)* **Settings:** opens the new global `SettingsActivity` (from the `expose-all-settings-android` change).
 
 At a menu that reads the mouse itself (`INPUTMOUSEKEY`):
 
@@ -127,6 +166,10 @@ Without `KEYSTORE` the APK is signed with a debug key that `build.sh` makes in `
 | `kotlin/GamesProvider.kt`, `Paths.kt` | The games in the system's file manager, and the rule that keeps its paths inside them |
 | `kotlin/Crash.kt` | Reporting a game that stopped: what the engine logged, with a way to share it |
 | `tools/mkmanifest.rs` | Writes the binary manifest, in place of `aapt2` |
+| *(planned)* `kotlin/SettingsActivity.kt` | Main settings screen (Language, Input, Translation, Advanced) |
+| *(planned)* `kotlin/TranslationSettingsActivity.kt` | Translation engine and parameters |
+| *(planned)* `kotlin/EnvVarsActivity.kt` | Environment variables reference |
+| *(planned)* `src/jni.rs` | Rust JNI bridge extensions for settings/translation/env-vars |
 
 The engine runs on a thread with a 64 MB stack (`AndroidFe` in `android.rs`). It blocks in `Frontend::input`, so it never touches the UI directly. Each update lays lines out into rows of cells and sends them as one byte array, which Kotlin parses and draws. Answers come back through a channel.
 
