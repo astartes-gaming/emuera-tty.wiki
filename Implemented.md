@@ -93,11 +93,30 @@ and [doc/anchor.md](https://github.com/astartes-gaming/emuera-tty/blob/master/do
   hotkeys, the clipboard.
 - Emuera.NET (the engine eraMegatenP is written for), the parts its
   games use: `GETCSVNOBYNAME` / `GETCSVNOBYCALLNAME` / `GETCSVNOBYNICKNAME`
-  / `GETCSVNOBYMASTERNAME`, `HASH_XXH32`, `MATCHALL`, the SQLite functions
-  `SQL_*` (eraKATANA; the databases are kept in `sav/temp_db/` and copied
+  / `GETCSVNOBYMASTERNAME`, `HASH_XXH32` (not `HASH_XXH3`, `DICT_*` or
+  `G_POLYGON_*` yet), `MATCHALL`, the SQLite functions `SQL_*` (eraKATANA; the databases are kept in `sav/temp_db/` and copied
   beside each save as Emuera.NET does; not in builds made with
-  `--no-default-features`), and its `<div>`
-  attribute names (`border_width`, `border_color`, `background_color`).
+  `--no-default-features`), and its HTML: `<div>` attribute names
+  (`border_width`, `border_color`, `background_color`), divs without a
+  `width` sized to their content, divs inside divs, `display`
+  (`absolute-lefttop` / `absolute-leftbottom` place a div against the
+  window; Emuera-EM's `absolute` too), and `HTML_PRINT_ISLAND`'s layers
+  (`HTML_PRINT_ISLAND html, depth`, `HTML_PRINT_ISLAND_CLEAR depth`):
+  the island is drawn over the window from its top row and stays out of
+  the log, its buttons clickable until it is cleared (eraMegatenP's
+  popups, message log and dungeon overlays). A game counts as this
+  Emuera.NET (epizo12345's fork, not Emuera-EE's .NET builds, which go by
+  the same name) when its `Emuera.dll` or exe, in its folder or the one
+  above, has the AngleSharp HTML parser inside; its divs then show all
+  their content, as that engine draws it past the box, and tabs in
+  printed text take no room, as that engine removes them (Emuera-EM
+  keeps them): eraMegatenP's message window has two in its bottom line. Its `setting.json`
+  (in the game's folder or the one above) is read for
+  `UseRenameInCharaCSV` (`_Rename.csv`'s `[[name]]` in `Chara*.csv`:
+  eraMegatenP's characters' skills and clothes) and `CheckUTF8withBOM`
+  (a level-0 load warning for each script file without a BOM);
+  `UseScopedVariableInstruction` needs nothing (`VARI` / `VARS` always
+  work) and no game sets `UseNewRandom`.
 - Emuera-EM/EE: `MAP_*` string maps, `DT_*` data tables (incl. Select
   filters and XML), `XML_*` documents (XPath subset: steps, `//`, `*`,
   `text()`, `@attr`, predicates), `VARSETEX`, `LOADTEXT`/`SAVETEXT`,

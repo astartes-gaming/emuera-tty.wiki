@@ -30,10 +30,35 @@ menu choices in a throwaway copy and reports script errors.
 (mirror: https://github.com/vinumsabbathi789/erabasic-compat),
 a git submodule (run `git submodule update --init compat`): one game of checks, meant for every
 eraBasic interpreter, whose expected values are Emuera-EM/EE's.
-`cargo test --release --test compat_suite -- --ignored` runs it; it is
-ignored by default but **now passes** (since 679ba6dd). Note that even
+`cargo test --release --test compat_suite` runs it; it **passes**
+(since 679ba6dd). Its second game, `compat/net`, checks what the
+Emuera.NET fork (eraMegatenP, eraKATANA) adds, with that fork's values;
+the same test runs it, leaving out the topics for what emuera-tty doesn't
+have yet (`DICT_*`, `HASH_XXH3`, `G_POLYGON_*`). Note that even
 though the compat suite passes, there could still be other bugs — see
 [When something goes wrong](Troubleshooting).
+
+## Comparing with Emuera.NET
+
+`tools/net_replay.sh GAME_DIR [INPUTS_FILE] [SEED]` plays a game on the
+Emuera.NET fork's own script engine (its browser build, run headless) and on
+emuera-tty, with the same inputs (one per line, as `--headless` reads them)
+and random seed, and shows where their text differs. Each engine gets its
+own throwaway copy of the game. It needs the .NET 10 SDK and a checkout of
+the fork ([epizo12345/emuera_Fork](https://github.com/epizo12345/emuera_Fork)):
+`EMUERA_FORK=/path/to/emuera_Fork`, default `../emuera_Fork` beside this
+repository.
+
+- Random numbers come out the same in both, so a seeded run can be compared
+  line by line.
+- Text written with `HTML_PRINT` isn't in the fork's log, so those lines
+  show as differences.
+- The fork's browser build can't run SQL, image functions or OUTPUTLOG.
+- `NET_REPLAY_TRACE=1` lists each prompt the fork stops at, for lining
+  inputs up.
+
+It found the bug that kept an old eraMegatenP save in a talent screen
+it couldn't leave.
 
 ## Emuera documentation
 
